@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   ReferenceLine,
 } from 'recharts'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface WeeklyPoint {
   week: string
@@ -42,8 +42,8 @@ export default function FeedbackScoresCard({ filters }: { filters: ReportFilters
   useEffect(() => {
     setLoading(true)
     fetch(`/api/reporting/feedback-scores?${buildParams(filters)}`)
-      .then((r) => r.json())
-      .then((d: FeedbackData) => { setData(d); setLoading(false) })
+      .then((r) => readReport<FeedbackData>(r))
+      .then((d) => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 

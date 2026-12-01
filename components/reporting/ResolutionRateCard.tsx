@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface ResolutionData {
   counts: Record<string, number>
@@ -18,8 +18,8 @@ export default function ResolutionRateCard({ filters }: { filters: ReportFilters
   useEffect(() => {
     setLoading(true)
     fetch(`/api/reporting/resolution-rate?${buildParams(filters)}`)
-      .then((r) => r.json())
-      .then((d: ResolutionData) => { setData(d); setLoading(false) })
+      .then((r) => readReport<ResolutionData>(r))
+      .then((d) => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 

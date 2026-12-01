@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { fetchAll } from '@/lib/reporting/fetch-all'
+
+export const maxDuration = 60
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -9,26 +12,33 @@ export async function GET(request: Request) {
 
   const supabase = createServiceClient()
 
-  let query = supabase
-    .from('conversations')
-    .select('department')
-    .gte('created_at', from)
-    .lte('created_at', to + 'T23:59:59')
-  if (channel) query = query.eq('channel', channel)
+  try {
+    const conversations = await fetchAll<{ department: string | null }>(() => {
+      let query = supabase
+        .from('conversations')
+        .select('department')
+        .gte('created_at', from)
+        .lte('created_at', to + 'T23:59:59')
+        .order('id', { ascending: true })
+      if (channel) query = query.eq('channel', channel)
+      return query
+    })
 
-  const { data: conversations } = await query
+    const counts = new Map<string, number>()
+    for (const conv of conversations) {
+      const dept = conv.department ?? 'Unassigned'
+      counts.set(dept, (counts.get(dept) ?? 0) + 1)
+    }
 
-  const counts = new Map<string, number>()
-  for (const conv of conversations ?? []) {
-    const dept = conv.department ?? 'Unassigned'
-    counts.set(dept, (counts.get(dept) ?? 0) + 1)
+    const result = Array.from(counts.entries())
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
+
+    return NextResponse.json(result)
+  } catch (err) {
+    console.error('category-distribution', err)
+    return NextResponse.json({ error: 'Could not load categories' }, { status: 500 })
   }
-
-  const result = Array.from(counts.entries())
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value)
-
-  return NextResponse.json(result)
 }
 
 function today(): string {

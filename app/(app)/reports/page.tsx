@@ -5,6 +5,7 @@ import DateRangeFilter, { PRESETS, type ReportFilters } from '@/components/repor
 import SummaryStatsCard from '@/components/reporting/SummaryStatsCard'
 import VolumeByChannelCard from '@/components/reporting/VolumeByChannelCard'
 import BusiestHoursCard from '@/components/reporting/BusiestHoursCard'
+import EmailsByWeekdayCard from '@/components/reporting/EmailsByWeekdayCard'
 import ResponseTimeCard from '@/components/reporting/ResponseTimeCard'
 import ResolutionRateCard from '@/components/reporting/ResolutionRateCard'
 import StaffVsAiCard from '@/components/reporting/StaffVsAiCard'
@@ -38,10 +39,11 @@ export default function ReportsPage() {
         {/* Summary stats */}
         <SummaryStatsCard filters={filters} />
 
-        {/* Volume + Busiest hours */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Volume, then when messages arrive */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <VolumeByChannelCard filters={filters} />
           <BusiestHoursCard filters={filters} />
+          <EmailsByWeekdayCard filters={filters} />
         </div>
 
         {/* Response time + Resolution + Staff vs AI */}

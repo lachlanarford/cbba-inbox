@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import type { ReportFilters } from './DateRangeFilter'
+import { readReport, type ReportFilters } from './DateRangeFilter'
 
 interface LiveChatRow {
   user: { id: string; full_name: string | null; avatar_url: string | null }
@@ -28,8 +28,8 @@ export default function LiveChatReportCard({ filters }: { filters: ReportFilters
       to: filters.range.to,
     })
     fetch(`/api/reports/live-chat?${params}`)
-      .then((r) => r.json())
-      .then((d: { rows?: LiveChatRow[] }) => { setRows(d.rows ?? []); setLoading(false) })
+      .then((r) => readReport<{ rows?: LiveChatRow[] }>(r))
+      .then((d) => { setRows(d.rows ?? []); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 

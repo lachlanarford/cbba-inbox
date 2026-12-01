@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface DataPoint {
   name: string
@@ -18,8 +18,8 @@ export default function StaffVsAiCard({ filters }: { filters: ReportFilters }) {
   useEffect(() => {
     setLoading(true)
     fetch(`/api/reporting/staff-vs-ai?${buildParams(filters)}`)
-      .then((r) => r.json())
-      .then((d: DataPoint[]) => { setData(d); setLoading(false) })
+      .then((r) => readReport<DataPoint[]>(r))
+      .then((d) => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 

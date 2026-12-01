@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface StaffRow {
   id: string
@@ -27,8 +27,8 @@ export default function StaffLeaderboardCard({ filters }: { filters: ReportFilte
   useEffect(() => {
     setLoading(true)
     fetch(`/api/reporting/staff-leaderboard?${buildParams(filters)}`)
-      .then((r) => r.json())
-      .then((d: StaffRow[]) => { setData(d); setLoading(false) })
+      .then((r) => readReport<StaffRow[]>(r))
+      .then((d) => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 

@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface DataPoint {
   name: string
@@ -35,8 +35,8 @@ export default function CategoryDistributionCard({ filters }: { filters: ReportF
   useEffect(() => {
     setLoading(true)
     fetch(`/api/reporting/category-distribution?${buildParams(filters)}`)
-      .then((r) => r.json())
-      .then((d: DataPoint[]) => {
+      .then((r) => readReport<DataPoint[]>(r))
+      .then((d) => {
         setData(d.map((p) => ({ ...p, name: p.name === 'LTP' ? 'Learn to Play' : p.name })))
         setLoading(false)
       })

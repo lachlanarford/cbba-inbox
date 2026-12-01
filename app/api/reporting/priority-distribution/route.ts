@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { fetchAll } from '@/lib/reporting/fetch-all'
+
+export const maxDuration = 60
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -10,28 +13,35 @@ export async function GET(request: Request) {
 
   const supabase = createServiceClient()
 
-  let query = supabase
-    .from('conversations')
-    .select('priority')
-    .gte('created_at', from)
-    .lte('created_at', to + 'T23:59:59')
-  if (channel) query = query.eq('channel', channel)
-  if (department) query = query.eq('department', department)
+  try {
+    const data = await fetchAll<{ priority: string | null }>(() => {
+      let query = supabase
+        .from('conversations')
+        .select('priority')
+        .gte('created_at', from)
+        .lte('created_at', to + 'T23:59:59')
+        .order('id', { ascending: true })
+      if (channel) query = query.eq('channel', channel)
+      if (department) query = query.eq('department', department)
+      return query
+    })
 
-  const { data } = await query
+    const counts: Record<string, number> = { low: 0, medium: 0, high: 0, urgent: 0 }
+    for (const conv of data) {
+      const p = conv.priority ?? 'medium'
+      counts[p] = (counts[p] ?? 0) + 1
+    }
 
-  const counts: Record<string, number> = { low: 0, medium: 0, high: 0, urgent: 0 }
-  for (const conv of data ?? []) {
-    const p = conv.priority ?? 'medium'
-    counts[p] = (counts[p] ?? 0) + 1
+    return NextResponse.json([
+      { name: 'Low',    value: counts.low,    color: '#60a5fa' },
+      { name: 'Medium', value: counts.medium, color: '#FBB33F' },
+      { name: 'High',   value: counts.high,   color: '#F58945' },
+      { name: 'Urgent', value: counts.urgent, color: '#f87171' },
+    ])
+  } catch (err) {
+    console.error('priority-distribution', err)
+    return NextResponse.json({ error: 'Could not load priorities' }, { status: 500 })
   }
-
-  return NextResponse.json([
-    { name: 'Low',    value: counts.low,    color: '#60a5fa' },
-    { name: 'Medium', value: counts.medium, color: '#FBB33F' },
-    { name: 'High',   value: counts.high,   color: '#F58945' },
-    { name: 'Urgent', value: counts.urgent, color: '#f87171' },
-  ])
 }
 
 function today(): string { return new Date().toISOString().slice(0, 10) }

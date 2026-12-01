@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { fetchAll } from '@/lib/reporting/fetch-all'
+
+export const maxDuration = 60
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -10,36 +13,43 @@ export async function GET(request: Request) {
 
   const supabase = createServiceClient()
 
-  let query = supabase
-    .from('conversations')
-    .select('status')
-    .gte('created_at', from)
-    .lte('created_at', to + 'T23:59:59')
-  if (channel) query = query.eq('channel', channel)
-  if (department) query = query.eq('department', department)
+  try {
+    const conversations = await fetchAll<{ status: string }>(() => {
+      let query = supabase
+        .from('conversations')
+        .select('status')
+        .gte('created_at', from)
+        .lte('created_at', to + 'T23:59:59')
+        .order('id', { ascending: true })
+      if (channel) query = query.eq('channel', channel)
+      if (department) query = query.eq('department', department)
+      return query
+    })
 
-  const { data: conversations } = await query
+    let open = 0
+    let closed = 0
 
-  let open = 0
-  let closed = 0
+    for (const conv of conversations) {
+      if (conv.status === 'closed') closed++
+      else open++
+    }
 
-  for (const conv of conversations ?? []) {
-    if (conv.status === 'closed') closed++
-    else open++
+    const total = open + closed
+    const closedRate = total > 0 ? Math.round((closed / total) * 100) : 0
+
+    return NextResponse.json({
+      counts: { open, closed },
+      total,
+      closed_rate: closedRate,
+      breakdown: [
+        { name: 'Open', value: open, color: '#60a5fa' },
+        { name: 'Closed', value: closed, color: '#4ade80' },
+      ],
+    })
+  } catch (err) {
+    console.error('resolution-rate', err)
+    return NextResponse.json({ error: 'Could not load resolution rate' }, { status: 500 })
   }
-
-  const total = open + closed
-  const closedRate = total > 0 ? Math.round((closed / total) * 100) : 0
-
-  return NextResponse.json({
-    counts: { open, closed },
-    total,
-    closed_rate: closedRate,
-    breakdown: [
-      { name: 'Open', value: open, color: '#60a5fa' },
-      { name: 'Closed', value: closed, color: '#4ade80' },
-    ],
-  })
 }
 
 function today(): string {

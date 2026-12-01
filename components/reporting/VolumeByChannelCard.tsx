@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface VolumeData {
   data: Record<string, string | number>[]
@@ -35,8 +35,8 @@ export default function VolumeByChannelCard({ filters }: { filters: ReportFilter
   useEffect(() => {
     setLoading(true)
     fetch(`/api/reporting/volume-by-channel?${buildParams(filters)}`)
-      .then((r) => r.json())
-      .then((d: VolumeData) => { setVolumeData(d); setLoading(false) })
+      .then((r) => readReport<VolumeData>(r))
+      .then((d) => { setVolumeData(d); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 

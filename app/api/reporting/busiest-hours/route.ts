@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { fetchAll } from '@/lib/reporting/fetch-all'
+
+export const maxDuration = 60
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -11,28 +14,35 @@ export async function GET(request: Request) {
 
   const supabase = createServiceClient()
 
-  let query = supabase
-    .from('conversations')
-    .select('created_at')
-    .gte('created_at', from)
-    .lte('created_at', to + 'T23:59:59')
-  if (channel) query = query.eq('channel', channel)
-  if (department) query = query.eq('department', department)
+  try {
+    const data = await fetchAll<{ created_at: string }>(() => {
+      let query = supabase
+        .from('conversations')
+        .select('created_at')
+        .gte('created_at', from)
+        .lte('created_at', to + 'T23:59:59')
+        .order('id', { ascending: true })
+      if (channel) query = query.eq('channel', channel)
+      if (department) query = query.eq('department', department)
+      return query
+    })
 
-  const { data } = await query
+    const counts = new Array(24).fill(0) as number[]
+    for (const conv of data) {
+      const hour = getLocalHour(conv.created_at, tz)
+      counts[hour]++
+    }
 
-  const counts = new Array(24).fill(0) as number[]
-  for (const conv of data ?? []) {
-    const hour = getLocalHour(conv.created_at, tz)
-    counts[hour]++
+    return NextResponse.json(
+      counts.map((count, hour) => ({
+        hour: `${String(hour).padStart(2, '0')}:00`,
+        count,
+      }))
+    )
+  } catch (err) {
+    console.error('busiest-hours', err)
+    return NextResponse.json({ error: 'Could not load busiest hours' }, { status: 500 })
   }
-
-  return NextResponse.json(
-    counts.map((count, hour) => ({
-      hour: `${String(hour).padStart(2, '0')}:00`,
-      count,
-    }))
-  )
 }
 
 function today(): string { return new Date().toISOString().slice(0, 10) }

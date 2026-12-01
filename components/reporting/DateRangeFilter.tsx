@@ -14,6 +14,11 @@ export interface ReportFilters {
   department: string
 }
 
+export async function readReport<T>(response: Response): Promise<T> {
+  if (!response.ok) throw new Error('Report request failed')
+  return response.json() as Promise<T>
+}
+
 export function buildParams(filters: ReportFilters): string {
   const p = new URLSearchParams({ from: filters.range.from, to: filters.range.to })
   if (filters.channel) p.set('channel', filters.channel)

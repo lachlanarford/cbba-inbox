@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { fetchAll, fetchAllByIds } from '@/lib/reporting/fetch-all'
+
+export const maxDuration = 60
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -10,57 +13,65 @@ export async function GET(request: Request) {
 
   const supabase = createServiceClient()
 
-  let convQuery = supabase
-    .from('conversations')
-    .select('id, created_at')
-    .gte('created_at', from)
-    .lte('created_at', to + 'T23:59:59')
-  if (channel) convQuery = convQuery.eq('channel', channel)
-  if (department) convQuery = convQuery.eq('department', department)
+  try {
+    const conversations = await fetchAll<{ id: string; created_at: string }>(() => {
+      let convQuery = supabase
+        .from('conversations')
+        .select('id, created_at')
+        .gte('created_at', from)
+        .lte('created_at', to + 'T23:59:59')
+        .order('id', { ascending: true })
+      if (channel) convQuery = convQuery.eq('channel', channel)
+      if (department) convQuery = convQuery.eq('department', department)
+      return convQuery
+    })
 
-  const { data: conversations } = await convQuery
-
-  if (!conversations?.length) {
-    return NextResponse.json([])
-  }
-
-  const ids = conversations.map((c) => c.id)
-  const { data: firstReplies } = await supabase
-    .from('messages')
-    .select('conversation_id, created_at')
-    .in('conversation_id', ids)
-    .in('sender_type', ['staff', 'ai'])
-    .order('created_at', { ascending: true })
-
-  // Map: conversation_id -> first reply time
-  const firstReplyMap = new Map<string, string>()
-  for (const msg of firstReplies ?? []) {
-    if (!firstReplyMap.has(msg.conversation_id)) {
-      firstReplyMap.set(msg.conversation_id, msg.created_at)
+    if (!conversations.length) {
+      return NextResponse.json([])
     }
-  }
 
-  // Group by day, compute avg response time in hours
-  const byDay = new Map<string, number[]>()
-  for (const conv of conversations) {
-    const day = conv.created_at.slice(0, 10)
-    const replyAt = firstReplyMap.get(conv.id)
-    if (!replyAt) continue
-    const hours = (Date.parse(replyAt) - Date.parse(conv.created_at)) / 3_600_000
-    if (hours >= 0) {
-      if (!byDay.has(day)) byDay.set(day, [])
-      byDay.get(day)!.push(hours)
+    const ids = conversations.map((c) => c.id)
+    const firstReplies = await fetchAllByIds<{ conversation_id: string; created_at: string }>(ids, (chunk) =>
+      supabase
+        .from('messages')
+        .select('conversation_id, created_at')
+        .in('conversation_id', chunk)
+        .in('sender_type', ['staff', 'ai'])
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+    )
+
+    const firstReplyMap = new Map<string, string>()
+    for (const msg of firstReplies) {
+      if (!firstReplyMap.has(msg.conversation_id)) {
+        firstReplyMap.set(msg.conversation_id, msg.created_at)
+      }
     }
+
+    const byDay = new Map<string, number[]>()
+    for (const conv of conversations) {
+      const day = conv.created_at.slice(0, 10)
+      const replyAt = firstReplyMap.get(conv.id)
+      if (!replyAt) continue
+      const hours = (Date.parse(replyAt) - Date.parse(conv.created_at)) / 3_600_000
+      if (hours >= 0) {
+        if (!byDay.has(day)) byDay.set(day, [])
+        byDay.get(day)!.push(hours)
+      }
+    }
+
+    const result = Array.from(byDay.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, hours]) => ({
+        date,
+        avg_hours: Math.round((hours.reduce((a, b) => a + b, 0) / hours.length) * 10) / 10,
+      }))
+
+    return NextResponse.json(result)
+  } catch (err) {
+    console.error('response-time', err)
+    return NextResponse.json({ error: 'Could not load response time' }, { status: 500 })
   }
-
-  const result = Array.from(byDay.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, hours]) => ({
-      date,
-      avg_hours: Math.round((hours.reduce((a, b) => a + b, 0) / hours.length) * 10) / 10,
-    }))
-
-  return NextResponse.json(result)
 }
 
 function today(): string {

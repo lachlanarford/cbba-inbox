@@ -10,7 +10,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface DataPoint {
   date: string
@@ -24,8 +24,8 @@ export default function ResponseTimeCard({ filters }: { filters: ReportFilters }
   useEffect(() => {
     setLoading(true)
     fetch(`/api/reporting/response-time?${buildParams(filters)}`)
-      .then((r) => r.json())
-      .then((d: DataPoint[]) => { setData(d); setLoading(false) })
+      .then((r) => readReport<DataPoint[]>(r))
+      .then((d) => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 

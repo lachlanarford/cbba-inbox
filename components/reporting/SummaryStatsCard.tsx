@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface SummaryData {
   total: number
@@ -19,8 +19,8 @@ export default function SummaryStatsCard({ filters }: { filters: ReportFilters }
   useEffect(() => {
     setLoading(true)
     fetch(`/api/reporting/summary?${buildParams(filters)}`)
-      .then((r) => r.json())
-      .then((d: SummaryData) => { setData(d); setLoading(false) })
+      .then((r) => readReport<SummaryData>(r))
+      .then((d) => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 

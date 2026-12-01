@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts'
-import { buildParams, type ReportFilters } from './DateRangeFilter'
+import { buildParams, readReport, type ReportFilters } from './DateRangeFilter'
 
 interface HourData {
   hour: string
@@ -26,8 +26,8 @@ export default function BusiestHoursCard({ filters }: { filters: ReportFilters }
     setLoading(true)
     const tz = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'Australia/Sydney'
     fetch(`/api/reporting/busiest-hours?${buildParams(filters)}&tz=${encodeURIComponent(tz)}`)
-      .then((r) => r.json())
-      .then((d: HourData[]) => { setData(d); setLoading(false) })
+      .then((r) => readReport<HourData[]>(r))
+      .then((d) => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
   }, [filters])
 
